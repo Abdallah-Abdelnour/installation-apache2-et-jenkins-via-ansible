@@ -1,0 +1,100 @@
+---
+
+# 1. Mise à jour système
+- name: Update apt cache
+  apt:
+    update_cache: yes
+    upgrade: dist
+
+# 2. Installation Java 21
+- name: Install Java 21
+  apt:
+    name: openjdk-21-jdk
+    state: present
+
+# 3. Préparer keyring pour Jenkins
+- name: Create keyrings directory
+  file:
+    path: /usr/share/keyrings
+    state: directory
+
+# 4. Télécharger clé Jenkins
+- name: Download Jenkins GPG key
+  get_url:
+    url: https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key
+    dest: /tmp/jenkins.key
+    mode: '0644'
+
+# 5. Convertir clé (dearmor)
+- name: Dearmor Jenkins GPG key
+  command: >
+    gpg --batch --yes --dearmor
+    -o /usr/share/keyrings/jenkins.gpg
+    /tmp/jenkins.key
+  args:
+    creates: /usr/share/keyrings/jenkins.gpg
+
+# 6. Debug (optionnel) pour vérifier le chemin de la clé
+- name: Show key download path
+  debug:
+    msg: "Jenkins GPG key installed in /usr/share/keyrings/jenkins.gpg"
+
+# 7. Ajouter repository Jenkins
+- name: Add Jenkins repository
+  apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/jenkins.gpg] https://pkg.jenkins.io/debian-stable binary/"
+    state: present
+    filename: jenkins
+
+# 8. Update cache après repo
+- name: Update apt cache after Jenkins repo
+  apt:
+    update_cache: yes
+
+# 9. Installer Jenkins
+- name: Install Jenkins
+  apt:
+    name: jenkins
+    state: present
+
+# 10. Activer service Jenkins
+- name: Enable Jenkins service
+  systemd:
+    name: jenkins
+    enabled: yes
+
+# 11. Démarrer Jenkins
+- name: Start Jenkins service
+  systemd:
+    name: jenkins
+    state: started
+
+# 12. Vérification l'etat du service Jenkins
+- name: Check Jenkins status
+  command: systemctl status jenkins
+  register: jenkins_status
+  changed_when: false
+
+- name: Display Jenkins status
+  debug:
+    var: jenkins_status.stdout
+
+# 13. Version Jenkins
+- name: Get Jenkins version
+  command: java -jar /usr/share/java/jenkins.war --version
+  register: jenkins_version
+  changed_when: false
+  failed_when: false
+
+- name: Display Jenkins version
+  debug:
+    var: jenkins_version.stdout
+
+- name: Read Jenkins initial admin password
+  slurp:
+    src: /var/lib/jenkins/secrets/initialAdminPassword
+  register: jenkins_password
+
+- name: Display Jenkins initial admin password
+  debug:
+    msg: "{{ jenkins_password.content | b64decode }}"

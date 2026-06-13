@@ -1,0 +1,5 @@
+# AWS keys
+*.pem
+
+# Ansible vault password file
+.vault_pass.txt

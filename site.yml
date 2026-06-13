@@ -1,0 +1,11 @@
+- hosts: all
+  become: yes
+  tags:
+    - apache
+  roles:
+    - apache
+
+- hosts: tag_at_devops_host1_abdelnour_abdallah
+  become: yes
+  roles:
+    - jenkins
